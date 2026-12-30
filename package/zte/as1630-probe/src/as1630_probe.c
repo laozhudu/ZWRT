@@ -1,15 +1,30 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
- * AS1630 (Kylin630) SLIC SPI probe driver for ZTE G7615AV5.
+ * AS1630 (Kylin630) SLIC SPI probe/inic driver for ZTE G7615AV5 - debug interface.
  *
- * Debug-only: a spi_driver bound to "saisi,as1630" that exposes /proc/as1630
- *          rd <reg>          read 8-bit register  (60 reg 00)
- *          wr <reg> <val>    write 8-bit register (20 reg val)
- *          rr <addr>         read 32-bit RAM
- *          rw <addr> <val>   write 32-bit RAM
- *          reset             toggle reset-gpios if present
- *          clear             clear the output buffer
- * Register/RAM protocol from vendor usrline_sai.ko (see G7615AV5-VoipRE docs/reverse/04).
+ * /proc/as1630:
+ *   rd <reg>            read 8-bit register   (60 reg 00)
+ *   wr <reg> <val>      write 8-bit register  (20 reg val)
+ *   rr <addr>           read 32-bit RAM  (indirect through 0x50/0x48..4b/0x60..63)
+ *   rw <addr> <val>     write 32-bit RAM
+ *   init [sel]          Kylin630 init: Pll2(sel) LoadFw DefaultValue IIR ToneAmp  (sel 0..2, default 1)
+ *   setpara <id> <val>  SetParaConfig
+ *   getpara <id>        GetParaConfig
+ *   api                 read 0x68 (GetApi)
+ *   reset               toggle reset-gpios (if DT has it)
+ *   clear
+ *
+ * Protocol/values from decompiled vendor usrline_sai.ko (Ghidra):
+ *   - 8-bit access: write cmd 0x60 (read) / 0x20 (write), reg, data; 10 us gaps
+ *   - RAM: poll 0x50 while (v>>4)==0xa; addr bytes big-endian 0x48..0x4b;
+ *          read: 0x50=0xa8, wait (v>>4)==9, read 0x60..0x63 big-endian, 0x50=0x90
+ *          write: data big-endian to 0x60..0x63, 0x50=0xa9, wait (v>>4)!=0xa, 0x50=0x90
+ *   - table_default_value (sel*4): byte0=0x5d, byte1=0x2f, byte2=0x0b, byte3=0x0e
+ *   - SetParaConfig: wait 0x3c==0xff, write val BE to 0x7c..0x7f, write 0x3c=id
+ *   - GetParaConfig: wait 0x3c==0xff, write 0x3c=id|0x80, wait 0x3c==0xff, read 0x7c..0x7f
+ *   - LoadFw: 0x54=0; 0x01=2; write 2399 RAM pairs; 0x05=1; read back verify; 0x05=2 on mismatch
+ *   - SetDefaultValue: 0x0b=table[sel*4+2]; 0x54=1
+ *   - ToneAmp(x): SetParaConfig(0x22, ((x*0x33+0x351e)*x+0x193b6)>>16)
  */
 
 #include <linux/delay.h>
@@ -23,8 +38,16 @@
 #include <linux/string.h>
 #include <linux/uaccess.h>
 
+#include "kylin630_fw.h"
+
 #define AS1630_CMD_READ		0x60
 #define AS1630_CMD_WRITE	0x20
+
+static const u8 as1630_default_table[12] = {
+	0x18, 0x12, 0xc5, 0x02,
+	0x30, 0x12, 0x85, 0x02,
+	0x0c, 0x12, 0x25, 0x02,
+};
 
 struct as1630 {
 	struct spi_device *spi;
@@ -86,7 +109,23 @@ static int as1630_reg_write(struct as1630 *a, u8 reg, u8 val)
 	return spi_sync(a->spi, &m);
 }
 
-/* poll reg 0x50 until (v >> 4) == want, up to 200 times */
+/* poll 0x50 until (v >> 4) != 0xa */
+static int as1630_wait_idle(struct as1630 *a)
+{
+	int i;
+	u8 v = 0;
+
+	for (i = 0; i < 200; i++) {
+		if (as1630_reg_read(a, 0x50, &v))
+			return -EIO;
+		if ((v >> 4) != 0xa)
+			return 0;
+		udelay(50);
+	}
+	return -ETIMEDOUT;
+}
+
+/* poll 0x50 until (v >> 4) == want (used with want 9) */
 static int as1630_wait_status(struct as1630 *a, u8 want)
 {
 	int i;
@@ -107,11 +146,11 @@ static int as1630_ram_read(struct as1630 *a, u32 addr, u32 *val)
 	u8 b[4];
 	int i, ret;
 
-	ret = as1630_wait_status(a, 0xa);
+	ret = as1630_wait_idle(a);
 	if (ret)
 		return ret;
 	for (i = 0; i < 4; i++)
-		if (as1630_reg_write(a, 0x48 + i, (addr >> (8 * i)) & 0xff))
+		if (as1630_reg_write(a, 0x48 + i, (addr >> (24 - 8 * i)) & 0xff))
 			return -EIO;
 	if (as1630_reg_write(a, 0x50, 0xa8))
 		return -EIO;
@@ -131,24 +170,142 @@ static int as1630_ram_write(struct as1630 *a, u32 addr, u32 val)
 	u8 b[4];
 	int i, ret;
 
-	ret = as1630_wait_status(a, 0xa);
+	ret = as1630_wait_idle(a);
 	if (ret)
 		return ret;
 	for (i = 0; i < 4; i++)
-		if (as1630_reg_write(a, 0x48 + i, (addr >> (8 * i)) & 0xff))
+		if (as1630_reg_write(a, 0x48 + i, (addr >> (24 - 8 * i)) & 0xff))
 			return -EIO;
 	for (i = 0; i < 4; i++)
 		if (as1630_reg_write(a, 0x60 + i, (val >> (24 - 8 * i)) & 0xff))
 			return -EIO;
 	if (as1630_reg_write(a, 0x50, 0xa9))
 		return -EIO;
-	ret = as1630_wait_status(a, 0xa);
-	if (ret)
-		return ret;
+	{
+		int j;
+		u8 v = 0;
+		ret = -ETIMEDOUT;
+		for (j = 0; j < 200; j++) {
+			if (as1630_reg_read(a, 0x50, &v))
+				return -EIO;
+			if ((v >> 4) != 0xa) {
+				ret = 0;
+				break;
+			}
+			udelay(50);
+		}
+		if (ret)
+			return ret;
+	}
 	for (i = 0; i < 4; i++)
 		if (as1630_reg_read(a, 0x60 + i, &b[i]))
 			return -EIO;
 	as1630_reg_write(a, 0x50, 0x90);
+	return 0;
+}
+
+static int as1630_wait_3c(struct as1630 *a)
+{
+	int i;
+	u8 v = 0;
+
+	for (i = 0; i < 200; i++) {
+		if (as1630_reg_read(a, 0x3c, &v))
+			return -EIO;
+		if (v == 0xff)
+			return 0;
+		udelay(50);
+	}
+	return -ETIMEDOUT;
+}
+
+static int as1630_setpara(struct as1630 *a, u8 id, u32 val)
+{
+	int i, ret;
+
+	ret = as1630_wait_3c(a);
+	if (ret)
+		return ret;
+	for (i = 0; i < 4; i++)
+		if (as1630_reg_write(a, 0x7c + i, (val >> (24 - 8 * i)) & 0xff))
+			return -EIO;
+	return as1630_reg_write(a, 0x3c, id);
+}
+
+static int as1630_getpara(struct as1630 *a, u8 id, u32 *out)
+{
+	u8 b[4];
+	int i, ret;
+
+	ret = as1630_wait_3c(a);
+	if (ret)
+		return ret;
+	if (as1630_reg_write(a, 0x3c, id | 0x80))
+		return -EIO;
+	ret = as1630_wait_3c(a);
+	if (ret)
+		return ret;
+	for (i = 0; i < 4; i++)
+		if (as1630_reg_read(a, 0x7c + i, &b[i]))
+			return -EIO;
+	*out = ((u32)b[0] << 24) | ((u32)b[1] << 16) | ((u32)b[2] << 8) | b[3];
+	return 0;
+}
+
+static int as1630_pll2(struct as1630 *a, int sel)
+{
+	int ret;
+
+	ret = as1630_reg_write(a, 0x5d, as1630_default_table[sel * 4 + 0]);
+	if (!ret)
+		ret = as1630_reg_write(a, 0x2f, as1630_default_table[sel * 4 + 1]);
+	if (!ret)
+		ret = as1630_reg_write(a, 0x0e, as1630_default_table[sel * 4 + 3]);
+	return ret;
+}
+
+static int as1630_loadfw(struct as1630 *a, int *bad_out)
+{
+	int i, bad = 0, ret;
+
+	as1630_reg_write(a, 0x54, 0);
+	as1630_reg_write(a, 0x01, 2);
+	for (i = 0; i < 2399; i++) {
+		ret = as1630_ram_write(a, kylin630_fw_addr[i], kylin630_fw_data[i]);
+		if (ret) {
+			as1630_emit(a, "loadfw: ram_write fail at %d (addr %08x) ret %d\n",
+				    i, kylin630_fw_addr[i], ret);
+			break;
+		}
+	}
+	as1630_reg_write(a, 0x05, 1);
+	for (i = 0; i < 2399; i++) {
+		u32 v = 0;
+		ret = as1630_ram_read(a, kylin630_fw_addr[i], &v);
+		if (ret || v != kylin630_fw_data[i])
+			bad++;
+	}
+	if (bad)
+		as1630_reg_write(a, 0x05, 2);
+	*bad_out = bad;
+	return 0;
+}
+
+static int as1630_init(struct as1630 *a, int sel)
+{
+	int bad = 0, ret;
+
+	ret = as1630_pll2(a, sel);
+	as1630_emit(a, "init sel=%d pll2: %d\n", sel, ret);
+	as1630_loadfw(a, &bad);
+	as1630_emit(a, "init loadfw: %d bad of 2399\n", bad);
+	ret = as1630_reg_write(a, 0x0b, as1630_default_table[sel * 4 + 2]);
+	ret |= as1630_reg_write(a, 0x54, 1);
+	as1630_emit(a, "init defaults: %d\n", ret);
+	ret = as1630_setpara(a, 0x21, 0);
+	as1630_emit(a, "init iir(0x21)=0: %d\n", ret);
+	ret = as1630_setpara(a, 0x22, 5);	/* ToneAmp(0x10) = 5 */
+	as1630_emit(a, "init toneamp(0x22)=5: %d\n", ret);
 	return 0;
 }
 
@@ -185,8 +342,37 @@ static int as1630_parse_and_run(struct as1630 *a, char *input)
 		as1630_emit(a, "reset: %d\n", ret);
 		return 0;
 	}
+	if (!strcmp(argv[0], "init")) {
+		val = 1;
+		if (argc >= 2)
+			kstrtouint(argv[1], 0, &val);
+		if (val > 2)
+			val = 1;
+		as1630_init(a, (int)val);
+		return 0;
+	}
+	if (!strcmp(argv[0], "setpara") && argc >= 3) {
+		kstrtouint(argv[1], 0, &reg);
+		kstrtouint(argv[2], 0, &val);
+		ret = as1630_setpara(a, reg, val);
+		as1630_emit(a, "setpara %02x <- %08x (ret %d)\n", reg, val, ret);
+		return 0;
+	}
+	if (!strcmp(argv[0], "getpara") && argc >= 2) {
+		u32 v = 0;
+		kstrtouint(argv[1], 0, &reg);
+		ret = as1630_getpara(a, reg, &v);
+		as1630_emit(a, "getpara %02x = %08x (ret %d)\n", reg, v, ret);
+		return 0;
+	}
+	if (!strcmp(argv[0], "api")) {
+		u8 v = 0;
+		ret = as1630_reg_read(a, 0x68, &v);
+		as1630_emit(a, "api(0x68) = %02x (ret %d)\n", v, ret);
+		return 0;
+	}
 	if (!strcmp(argv[0], "rd") && argc >= 2) {
-		u8 v;
+		u8 v = 0;
 		kstrtouint(argv[1], 0, &reg);
 		ret = as1630_reg_read(a, reg, &v);
 		as1630_emit(a, "rd %02x = %02x (ret %d)\n", reg, v, ret);
@@ -213,7 +399,7 @@ static int as1630_parse_and_run(struct as1630 *a, char *input)
 		as1630_emit(a, "rw %08x <- %08x (ret %d)\n", addr, val, ret);
 		return 0;
 	}
-	as1630_emit(a, "usage: rd <reg> | wr <reg> <val> | rr <addr> | rw <addr> <val> | reset | clear\n");
+	as1630_emit(a, "usage: rd <reg> | wr <reg> <val> | rr <addr> | rw <addr> <val> | init [0-2] | setpara <id> <val> | getpara <id> | api | reset | clear\n");
 	return 0;
 }
 
@@ -308,5 +494,5 @@ static struct spi_driver as1630_driver = {
 };
 module_spi_driver(as1630_driver);
 
-MODULE_DESCRIPTION("AS1630 SLIC SPI probe (debug)");
+MODULE_DESCRIPTION("AS1630 SLIC SPI probe/init (debug)");
 MODULE_LICENSE("GPL");
