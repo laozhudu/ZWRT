@@ -17,7 +17,7 @@ concurrency:
 env:
   CCACHE_COMPILERCHECK: content
   CCACHE_SLOPPINESS: file_macro,locale,time_macros
-  CCACHE_MAXSIZE: 2G
+  CCACHE_MAXSIZE: 5G
   CCACHE_DIR: ${{ github.workspace }}/.ccache
 
 jobs:
@@ -111,6 +111,34 @@ jobs:
           EOF
           make defconfig
           grep -E '^CONFIG_PACKAGE_kmod-(sound-core|sound-soc-core|zte-zx279133-tdm|spi-dev|spi-tools)|^CONFIG_TARGET_zte_zx279133_DEVICE' .config; grep -q '^CONFIG_PACKAGE_kmod-zte-zx279133-tdm=y' .config || (echo 'tdm kmod missing!'; exit 1)
+
+      - name: Trim probe image (drop luci / wifi / zmesh)
+        run: |
+          python3 - <<'PY'
+          import re
+          s=open('.config',encoding='utf8',errors='ignore').read()
+          pats=[r'CONFIG_PACKAGE_luci(-[a-z0-9\-]+)?$', r'CONFIG_PACKAGE_luci', r'CONFIG_PACKAGE_liblucihttp', r'CONFIG_PACKAGE_rpcd-mod-luci', r'CONFIG_PACKAGE_uhttpd[^-]*$', r'CONFIG_PACKAGE_uhttpd-mod-', r'CONFIG_PACKAGE_uhttpd$',
+                r'CONFIG_PACKAGE_wpad', r'CONFIG_PACKAGE_hostapd', r'CONFIG_PACKAGE_wifi-scripts', r'CONFIG_PACKAGE_wireless-regdb', r'CONFIG_PACKAGE_iw$',
+                r'CONFIG_PACKAGE_kmod-mt76', r'CONFIG_PACKAGE_kmod-mt7915e', r'CONFIG_PACKAGE_kmod-mt7916-firmware',
+                r'CONFIG_PACKAGE_kmod-mac80211', r'CONFIG_PACKAGE_kmod-cfg80211', r'CONFIG_PACKAGE_libiwinfo', r'CONFIG_PACKAGE_libnl-tiny', r'CONFIG_PACKAGE_iwinfo', r'CONFIG_PACKAGE_wifi-scripts',
+                r'CONFIG_PACKAGE_sqm-npu-policy', r'CONFIG_PACKAGE_zmesh', r'CONFIG_PACKAGE_zte-fttrd', r'CONFIG_PACKAGE_luci-app-zte', r'CONFIG_PACKAGE_luci-proto-',
+                r'CONFIG_PACKAGE_wireguard-tools', r'CONFIG_PACKAGE_kmod-wireguard', r'CONFIG_PACKAGE_xfrm', r'CONFIG_PACKAGE_kmod-xfrm-interface']
+          out=[]
+          off=0
+          for line in s.splitlines():
+              if line.startswith('CONFIG_PACKAGE_') and line.endswith('=y'):
+                  name=line.split('=')[0][len('CONFIG_PACKAGE_'):]
+                  if any(re.fullmatch(p,name) or (p.endswith('$') and re.match(p,name)) for p in pats):
+                      out.append('# '+line+' is not set'); off+=1; continue
+              out.append(line)
+          open('.config','w',encoding='utf8').write('\n'.join(out)+'\n')
+          print('disabled',off,'packages')
+          PY
+          make defconfig >/dev/null
+          echo '--- after trim ---'
+          grep -cE '^CONFIG_PACKAGE_.*=y' .config || true
+          grep -E '^CONFIG_PACKAGE_(kmod-zte-zx279133-tdm|kmod-spi-dev|as1630-probe|spi-tools|kmod-sound-core|kmod-sound-soc-core)=y' .config
+          grep -q '^CONFIG_PACKAGE_kmod-zte-zx279133-tdm=y' .config || (echo 'tdm kmod missing after trim'; exit 1)
 
       - name: Download sources
         run: make download -j8 V=s || make download -j1 V=s
