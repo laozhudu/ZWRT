@@ -112,24 +112,6 @@ jobs:
           make defconfig
           grep -E '^CONFIG_PACKAGE_kmod-(sound-core|sound-soc-core|zte-zx279133-tdm|spi-dev|spi-tools)|^CONFIG_TARGET_zte_zx279133_DEVICE' .config; grep -q '^CONFIG_PACKAGE_kmod-zte-zx279133-tdm=y' .config || (echo 'tdm kmod missing!'; exit 1)
 
-      - name: Trim probe image (drop luci / wifi / zmesh)
-        run: |
-          cp .config .config.before-trim
-          sed -i -E \
-            -e '/^CONFIG_PACKAGE_luci/d' \
-            -e '/^CONFIG_PACKAGE_(liblucihttp|rpcd-mod-luci|uhttpd|uhttpd-mod-ubus|uhttpd-mod-ucode)=/d' \
-            -e '/^CONFIG_PACKAGE_(wpad-openssl|hostapd-common|wifi-scripts|wireless-regdb|iw)=/d' \
-            -e '/^CONFIG_PACKAGE_kmod-(mt76[^=]*|mt7915e|mt7916-firmware|mac80211|cfg80211)=/d' \
-            -e '/^CONFIG_PACKAGE_(sqm-npu-policy|zmesh[^=]*|zte-fttrd|libiwinfo[^=]*|wireguard-tools|xfrm)=/d' \
-            -e '/^CONFIG_PACKAGE_kmod-(wireguard|xfrm-interface)=/d' \
-            .config
-          make defconfig >/dev/null
-          echo '--- after trim ---'
-          grep -cE '^CONFIG_PACKAGE_.*=y' .config || true
-          grep -E '^CONFIG_PACKAGE_(kmod-zte-zx279133-tdm|kmod-spi-dev|as1630-probe|spi-tools|kmod-sound-core|kmod-sound-soc-core|dropbear|busybox)=y' .config
-          grep -q '^CONFIG_PACKAGE_kmod-zte-zx279133-tdm=y' .config || (echo 'tdm kmod missing after trim'; exit 1)
-          grep -q '^CONFIG_PACKAGE_as1630-probe=y' .config || (echo 'probe pkg missing after trim'; exit 1)
-
       - name: Download sources
         run: make download -j8 V=s || make download -j1 V=s
 
