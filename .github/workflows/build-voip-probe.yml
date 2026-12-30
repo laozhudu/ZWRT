@@ -14,6 +14,12 @@ concurrency:
   group: build-voip-probe-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  CCACHE_COMPILERCHECK: content
+  CCACHE_SLOPPINESS: file_macro,locale,time_macros
+  CCACHE_MAXSIZE: 2G
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+
 jobs:
   build:
     runs-on: ubuntu-22.04
@@ -68,12 +74,30 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
+      - name: Cache dl (source tarballs)
+        uses: actions/cache@v4
+        with:
+          path: dl
+          key: zwrt-dl-${{ github.ref_name }}-${{ github.run_id }}
+          restore-keys: |
+            zwrt-dl-${{ github.ref_name }}-
+            zwrt-dl-
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: zwrt-ccache-${{ github.ref_name }}-${{ github.run_id }}
+          restore-keys: |
+            zwrt-ccache-${{ github.ref_name }}-
+            zwrt-ccache-
       - name: Configure G7615AV5 + TDM/SPI probe packages
         run: |
           cat > .config <<'EOF'
           CONFIG_TARGET_zte=y
           CONFIG_TARGET_zte_zx279133=y
           CONFIG_TARGET_zte_zx279133_DEVICE_zte_g7615av5=y
+          CONFIG_DEVEL=y
+          CONFIG_CCACHE=y
           CONFIG_PACKAGE_kmod-input-core=y
           CONFIG_PACKAGE_kmod-regmap-core=y
           CONFIG_PACKAGE_kmod-regmap-mmio=y
@@ -94,6 +118,9 @@ jobs:
       - name: Build
         run: make -j$(nproc) V=s || make -j1 V=s
 
+      - name: ccache stats
+        run: ccache -s || true
+
       - name: Collect artifacts
         run: |
           set -e
@@ -101,6 +128,7 @@ jobs:
           mkdir -p out
           cp -v bin/targets/zte/zx279133/*zte_g7615av5* out/ 2>/dev/null || true
           cp -v bin/targets/zte/zx279133/*.json out/ 2>/dev/null || true
+          find build_dir -name 'as1630_probe.ko' -o -name 'snd-soc-zx279133-tdm.ko' | xargs -r -I{} cp -v {} out/ || true
           ls -la out/
           (grep -iE 'kmod-zte-zx279133-tdm|kmod-spi-dev|kmod-sound' bin/targets/zte/zx279133/*.manifest 2>/dev/null || true)
 
