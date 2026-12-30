@@ -106,11 +106,11 @@ jobs:
           CONFIG_PACKAGE_kmod-sound-soc-core=y
           CONFIG_PACKAGE_kmod-zte-zx279133-tdm=y
           CONFIG_PACKAGE_kmod-spi-dev=y
-          CONFIG_PACKAGE_as1630-probe=y
+          CONFIG_PACKAGE_kmod-as1630-probe=y
           CONFIG_PACKAGE_spi-tools=y
           EOF
           make defconfig
-          grep -E '^CONFIG_PACKAGE_kmod-(sound-core|sound-soc-core|zte-zx279133-tdm|spi-dev|spi-tools)|^CONFIG_TARGET_zte_zx279133_DEVICE' .config; grep -q '^CONFIG_PACKAGE_kmod-zte-zx279133-tdm=y' .config || (echo 'tdm kmod missing!'; exit 1)
+          grep -E '^CONFIG_PACKAGE_kmod-(sound-core|sound-soc-core|zte-zx279133-tdm|spi-dev|spi-tools)|^CONFIG_TARGET_zte_zx279133_DEVICE' .config; grep -q '^CONFIG_PACKAGE_kmod-zte-zx279133-tdm=y' .config || (echo 'tdm kmod missing!'; exit 1); grep -q '^CONFIG_PACKAGE_kmod-as1630-probe=y' .config || (echo 'probe kmod missing!'; exit 1)
 
       - name: Download sources
         run: make download -j8 V=s || make download -j1 V=s
