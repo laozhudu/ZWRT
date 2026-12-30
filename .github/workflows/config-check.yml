@@ -1,0 +1,46 @@
+name: Config check (trim)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  cfg:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends build-essential libncurses-dev python3 python3-pyelftools unzip gawk gettext libssl-dev
+      - name: feeds
+        run: |
+          ./scripts/feeds update -a >/dev/null
+          ./scripts/feeds install -a >/dev/null
+      - name: config + trim
+        run: |
+          cat > .config <<'EOF'
+          CONFIG_TARGET_zte=y
+          CONFIG_TARGET_zte_zx279133=y
+          CONFIG_TARGET_zte_zx279133_DEVICE_zte_g7615av5=y
+          CONFIG_PACKAGE_kmod-input-core=y
+          CONFIG_PACKAGE_kmod-regmap-core=y
+          CONFIG_PACKAGE_kmod-regmap-mmio=y
+          CONFIG_PACKAGE_kmod-sound-core=y
+          CONFIG_PACKAGE_kmod-ac97=y
+          CONFIG_PACKAGE_kmod-sound-soc-core=y
+          CONFIG_PACKAGE_kmod-zte-zx279133-tdm=y
+          CONFIG_PACKAGE_kmod-spi-dev=y
+          CONFIG_PACKAGE_as1630-probe=y
+          CONFIG_PACKAGE_spi-tools=y
+          EOF
+          make defconfig >/dev/null
+          echo "before: $(grep -cE '^CONFIG_PACKAGE_.*=y' .config)"
+          sed -i -E \
+            -e '/^CONFIG_PACKAGE_luci/d' \
+            -e '/^CONFIG_PACKAGE_(liblucihttp|rpcd-mod-luci|uhttpd|uhttpd-mod-ubus|uhttpd-mod-ucode)=/d' \
+            -e '/^CONFIG_PACKAGE_(wpad-openssl|hostapd-common|wifi-scripts|wireless-regdb|iw)=/d' \
+            -e '/^CONFIG_PACKAGE_kmod-(mt76[^=]*|mt7915e|mt7916-firmware|mac80211|cfg80211)=/d' \
+            -e '/^CONFIG_PACKAGE_(sqm-npu-policy|zmesh[^=]*|zte-fttrd|libiwinfo[^=]*|wireguard-tools|xfrm)=/d' \
+            -e '/^CONFIG_PACKAGE_kmod-(wireguard|xfrm-interface)=/d' \
+            .config
+          make defconfig >/dev/null
+          echo "after: $(grep -cE '^CONFIG_PACKAGE_.*=y' .config)"
+          grep -E '^CONFIG_PACKAGE_(kmod-zte-zx279133-tdm|kmod-spi-dev|as1630-probe|spi-tools|kmod-sound-core|kmod-sound-soc-core|dropbear|busybox|dnsmasq-full|firewall4)=y' .config
