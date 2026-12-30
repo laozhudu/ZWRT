@@ -34,12 +34,12 @@ jobs:
           make defconfig >/dev/null
           echo "before: $(grep -cE '^CONFIG_PACKAGE_.*=y' .config)"
           sed -i -E \
-            -e '/^CONFIG_PACKAGE_luci/d' \
-            -e '/^CONFIG_PACKAGE_(liblucihttp|rpcd-mod-luci|uhttpd|uhttpd-mod-ubus|uhttpd-mod-ucode)=/d' \
-            -e '/^CONFIG_PACKAGE_(wpad-openssl|hostapd-common|wifi-scripts|wireless-regdb|iw)=/d' \
-            -e '/^CONFIG_PACKAGE_kmod-(mt76[^=]*|mt7915e|mt7916-firmware|mac80211|cfg80211)=/d' \
-            -e '/^CONFIG_PACKAGE_(sqm-npu-policy|zmesh[^=]*|zte-fttrd|libiwinfo[^=]*|wireguard-tools|xfrm)=/d' \
-            -e '/^CONFIG_PACKAGE_kmod-(wireguard|xfrm-interface)=/d' \
+            -e 's/^(CONFIG_PACKAGE_luci[^=]*)=.*/# \1 is not set/' \
+            -e 's/^(CONFIG_PACKAGE_(liblucihttp|rpcd-mod-luci|uhttpd|uhttpd-mod-ubus|uhttpd-mod-ucode))=/ # \1 is not set/' \
+            -e 's/^(CONFIG_PACKAGE_(wpad-openssl|hostapd-common|wifi-scripts|wireless-regdb|iw))=/ # \1 is not set/' \
+            -e 's/^(CONFIG_PACKAGE_kmod-(mt76[^=]*|mt7915e|mt7916-firmware|mac80211|cfg80211))=/ # \1 is not set/' \
+            -e 's/^(CONFIG_PACKAGE_(sqm-npu-policy|zmesh[^=]*|zte-fttrd|libiwinfo[^=]*|wireguard-tools|xfrm))=/ # \1 is not set/' \
+            -e 's/^(CONFIG_PACKAGE_kmod-(wireguard|xfrm-interface))=/ # \1 is not set/' \
             .config
           make defconfig >/dev/null
           echo "after: $(grep -cE '^CONFIG_PACKAGE_.*=y' .config)"
