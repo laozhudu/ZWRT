@@ -14,33 +14,21 @@ jobs:
         run: |
           ./scripts/feeds update -a >/dev/null
           ./scripts/feeds install -a >/dev/null
-      - name: config + trim
+      - name: config diag
         run: |
+          ls -la package/zte/as1630-probe package/zte/as1630-probe/src
+          head -30 package/zte/as1630-probe/Makefile
           cat > .config <<'EOF'
           CONFIG_TARGET_zte=y
           CONFIG_TARGET_zte_zx279133=y
           CONFIG_TARGET_zte_zx279133_DEVICE_zte_g7615av5=y
-          CONFIG_PACKAGE_kmod-input-core=y
-          CONFIG_PACKAGE_kmod-regmap-core=y
-          CONFIG_PACKAGE_kmod-regmap-mmio=y
-          CONFIG_PACKAGE_kmod-sound-core=y
-          CONFIG_PACKAGE_kmod-ac97=y
-          CONFIG_PACKAGE_kmod-sound-soc-core=y
-          CONFIG_PACKAGE_kmod-zte-zx279133-tdm=y
           CONFIG_PACKAGE_kmod-spi-dev=y
           CONFIG_PACKAGE_as1630-probe=y
           CONFIG_PACKAGE_spi-tools=y
           EOF
-          make defconfig >/dev/null
-          echo "before: $(grep -cE '^CONFIG_PACKAGE_.*=y' .config)"
-          sed -i -E \
-            -e 's/^(CONFIG_PACKAGE_luci[^=]*)=.*/# \1 is not set/' \
-            -e 's/^(CONFIG_PACKAGE_(liblucihttp|rpcd-mod-luci|uhttpd|uhttpd-mod-ubus|uhttpd-mod-ucode))=/ # \1 is not set/' \
-            -e 's/^(CONFIG_PACKAGE_(wpad-openssl|hostapd-common|wifi-scripts|wireless-regdb|iw))=/ # \1 is not set/' \
-            -e 's/^(CONFIG_PACKAGE_kmod-(mt76[^=]*|mt7915e|mt7916-firmware|mac80211|cfg80211))=/ # \1 is not set/' \
-            -e 's/^(CONFIG_PACKAGE_(sqm-npu-policy|zmesh[^=]*|zte-fttrd|libiwinfo[^=]*|wireguard-tools|xfrm))=/ # \1 is not set/' \
-            -e 's/^(CONFIG_PACKAGE_kmod-(wireguard|xfrm-interface))=/ # \1 is not set/' \
-            .config
-          make defconfig >/dev/null
-          echo "after: $(grep -cE '^CONFIG_PACKAGE_.*=y' .config)"
-          grep -E '^CONFIG_PACKAGE_(kmod-zte-zx279133-tdm|kmod-spi-dev|as1630-probe|spi-tools|kmod-sound-core|kmod-sound-soc-core|dropbear|busybox|dnsmasq-full|firewall4)=y' .config
+          make defconfig >/dev/null 2>defcfg.err || true
+          echo "== defconfig err tail =="; tail -5 defcfg.err
+          echo "== as1630 in .config =="; grep -n as1630 .config || echo none
+          echo "== as1630 in tmp/.packageinfo =="; grep -c as1630 tmp/.packageinfo || true
+          echo "== as1630 in tmp/.config-package.in =="; grep -n "PACKAGE_as1630" tmp/.config-package.in | head -5 || true
+          echo "== zte pkgs in packageinfo =="; grep -o '"package/zte/[a-z0-9-]*"' tmp/.packageinfo | sort -u | head -40
