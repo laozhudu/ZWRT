@@ -265,6 +265,8 @@
 
 &ssp0 {
 	status = "okay";
+	num-cs = <2>;
+	cs-gpios = <0>, <&gpio1 12 GPIO_ACTIVE_LOW>;
 
 	zx279201: ethernet-switch@0 {
 		compatible = "zte,zx279201";
@@ -316,6 +318,12 @@
 				phy-handle = <&rtl8221b>;
 			};
 		};
+	};
+
+	slic_spi: slic@1 {
+		compatible = "rohm,dh2228fv";
+		reg = <1>;
+		spi-max-frequency = <500000>;
 	};
 };
 
@@ -517,4 +525,21 @@
 &woe {
 	memory-region = <&woe_ddr_reserved>;
 	status = "okay";
+};
+
+/*
+ * POTS voice probe (see D:\G7615AV5-VoipRE):
+ *  - tdm0/tdm1 enabled; voip mode mux = lsp1_clk 0x24 bits 20:21 set to 0 (direct PCM)
+ *  - SSP0 second chip select = spare GPIO placeholder for the AS1630 SLIC probe
+ */
+&tdm0 {
+	status = "okay";
+	zte,pcm-mode-mux = <&lsp1_clk 0x24 20 2>;
+	zte,pcm-mode = <0>;
+};
+
+&tdm1 {
+	status = "okay";
+	zte,pcm-mode-mux = <&lsp1_clk 0x24 20 2>;
+	zte,pcm-mode = <0>;
 };

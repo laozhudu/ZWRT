@@ -1,0 +1,32 @@
+Subject: [PATCH] spi: zx279133-ssp: support a second chip select via cs-gpios
+
+Allow DT to set num-cs and describe extra chip selects as GPIOs (cs-gpios).
+CS0 keeps the controller's hardware chip select so the ZX279201 switch on
+SSP0 is unaffected; a second device (e.g. a SLIC) can sit on a GPIO CS.
+---
+
+--- a/drivers/spi/spi-zx279133-ssp.c
++++ b/drivers/spi/spi-zx279133-ssp.c
+@@ -119,6 +119,7 @@
+ 	struct spi_controller *ctlr;
+ 	struct zx_ssp *ssp;
+ 	struct clk *pclk;
++	u32 num_cs;
+ 	int ret;
+ 
+ 	ctlr = devm_spi_alloc_host(dev, sizeof(*ssp));
+@@ -145,7 +146,13 @@
+ 		return ret;
+ 	writel(0, ssp->base + SSP_CONTROL);
+ 	ctlr->dev.of_node = dev->of_node;
+-	ctlr->num_chipselect = 1;
++	if (device_property_read_u32(dev, "num-cs", &num_cs) || !num_cs)
++		num_cs = 1;
++	ctlr->num_chipselect = num_cs;
++	/* cs-gpios entries are handled by the SPI core; a 0 entry keeps
++	 * the hardware chip select used by the on-board switch (CS0).
++	 */
++	ctlr->use_gpio_descriptors = true;
+ 	ctlr->mode_bits = SPI_CPOL | SPI_CPHA;
+ 	ctlr->bits_per_word_mask = SPI_BPW_MASK(8);
+ 	ctlr->min_speed_hz = 200000;
