@@ -265,8 +265,46 @@
 
 &ssp0 {
 	status = "okay";
-	num-cs = <2>;
-	cs-gpios = <0>, <&gpio1 12 GPIO_ACTIVE_LOW>;
+	num-cs = <40>;
+	cs-gpios = <0>, <&gpio1 12 GPIO_ACTIVE_LOW>,
+		<&gpio0 14 GPIO_ACTIVE_LOW>,
+		<&gpio0 0 GPIO_ACTIVE_LOW>,
+		<&gpio0 1 GPIO_ACTIVE_LOW>,
+		<&gpio0 2 GPIO_ACTIVE_LOW>,
+		<&gpio0 3 GPIO_ACTIVE_LOW>,
+		<&gpio0 4 GPIO_ACTIVE_LOW>,
+		<&gpio0 9 GPIO_ACTIVE_LOW>,
+		<&gpio0 10 GPIO_ACTIVE_LOW>,
+		<&gpio0 11 GPIO_ACTIVE_LOW>,
+		<&gpio0 13 GPIO_ACTIVE_LOW>,
+		<&gpio1 4 GPIO_ACTIVE_LOW>,
+		<&gpio1 5 GPIO_ACTIVE_LOW>,
+		<&gpio1 6 GPIO_ACTIVE_LOW>,
+		<&gpio1 8 GPIO_ACTIVE_LOW>,
+		<&gpio1 13 GPIO_ACTIVE_LOW>,
+		<&gpio1 14 GPIO_ACTIVE_LOW>,
+		<&gpio2 0 GPIO_ACTIVE_LOW>,
+		<&gpio2 1 GPIO_ACTIVE_LOW>,
+		<&gpio2 3 GPIO_ACTIVE_LOW>,
+		<&gpio2 5 GPIO_ACTIVE_LOW>,
+		<&gpio2 6 GPIO_ACTIVE_LOW>,
+		<&gpio2 9 GPIO_ACTIVE_LOW>,
+		<&gpio2 10 GPIO_ACTIVE_LOW>,
+		<&gpio2 11 GPIO_ACTIVE_LOW>,
+		<&gpio2 12 GPIO_ACTIVE_LOW>,
+		<&gpio2 13 GPIO_ACTIVE_LOW>,
+		<&gpio2 14 GPIO_ACTIVE_LOW>,
+		<&gpio3 1 GPIO_ACTIVE_LOW>,
+		<&gpio3 2 GPIO_ACTIVE_LOW>,
+		<&gpio3 3 GPIO_ACTIVE_LOW>,
+		<&gpio3 7 GPIO_ACTIVE_LOW>,
+		<&gpio3 14 GPIO_ACTIVE_LOW>,
+		<&gpio3 15 GPIO_ACTIVE_LOW>,
+		<&gpio4 0 GPIO_ACTIVE_LOW>,
+		<&gpio4 1 GPIO_ACTIVE_LOW>,
+		<&gpio4 2 GPIO_ACTIVE_LOW>,
+		<&gpio4 4 GPIO_ACTIVE_LOW>,
+		<&gpio4 5 GPIO_ACTIVE_LOW>;
 
 	zx279201: ethernet-switch@0 {
 		compatible = "zte,zx279201";
@@ -323,6 +361,235 @@
 	slic_spi: slic@1 {
 		compatible = "saisi,as1630";
 		reg = <1>;
+		spi-max-frequency = <500000>;
+	};
+
+	/* CS2 = gpio0 14 */
+	spidev@2 {
+		compatible = "rohm,dh2228fv";
+		reg = <2>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS3 = gpio0 0 */
+	spidev@3 {
+		compatible = "rohm,dh2228fv";
+		reg = <3>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS4 = gpio0 1 */
+	spidev@4 {
+		compatible = "rohm,dh2228fv";
+		reg = <4>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS5 = gpio0 2 */
+	spidev@5 {
+		compatible = "rohm,dh2228fv";
+		reg = <5>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS6 = gpio0 3 */
+	spidev@6 {
+		compatible = "rohm,dh2228fv";
+		reg = <6>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS7 = gpio0 4 */
+	spidev@7 {
+		compatible = "rohm,dh2228fv";
+		reg = <7>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS8 = gpio0 9 */
+	spidev@8 {
+		compatible = "rohm,dh2228fv";
+		reg = <8>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS9 = gpio0 10 */
+	spidev@9 {
+		compatible = "rohm,dh2228fv";
+		reg = <9>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS10 = gpio0 11 */
+	spidev@10 {
+		compatible = "rohm,dh2228fv";
+		reg = <10>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS11 = gpio0 13 */
+	spidev@11 {
+		compatible = "rohm,dh2228fv";
+		reg = <11>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS12 = gpio1 4 */
+	spidev@12 {
+		compatible = "rohm,dh2228fv";
+		reg = <12>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS13 = gpio1 5 */
+	spidev@13 {
+		compatible = "rohm,dh2228fv";
+		reg = <13>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS14 = gpio1 6 */
+	spidev@14 {
+		compatible = "rohm,dh2228fv";
+		reg = <14>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS15 = gpio1 8 */
+	spidev@15 {
+		compatible = "rohm,dh2228fv";
+		reg = <15>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS16 = gpio1 13 */
+	spidev@16 {
+		compatible = "rohm,dh2228fv";
+		reg = <16>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS17 = gpio1 14 */
+	spidev@17 {
+		compatible = "rohm,dh2228fv";
+		reg = <17>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS18 = gpio2 0 */
+	spidev@18 {
+		compatible = "rohm,dh2228fv";
+		reg = <18>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS19 = gpio2 1 */
+	spidev@19 {
+		compatible = "rohm,dh2228fv";
+		reg = <19>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS20 = gpio2 3 */
+	spidev@20 {
+		compatible = "rohm,dh2228fv";
+		reg = <20>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS21 = gpio2 5 */
+	spidev@21 {
+		compatible = "rohm,dh2228fv";
+		reg = <21>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS22 = gpio2 6 */
+	spidev@22 {
+		compatible = "rohm,dh2228fv";
+		reg = <22>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS23 = gpio2 9 */
+	spidev@23 {
+		compatible = "rohm,dh2228fv";
+		reg = <23>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS24 = gpio2 10 */
+	spidev@24 {
+		compatible = "rohm,dh2228fv";
+		reg = <24>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS25 = gpio2 11 */
+	spidev@25 {
+		compatible = "rohm,dh2228fv";
+		reg = <25>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS26 = gpio2 12 */
+	spidev@26 {
+		compatible = "rohm,dh2228fv";
+		reg = <26>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS27 = gpio2 13 */
+	spidev@27 {
+		compatible = "rohm,dh2228fv";
+		reg = <27>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS28 = gpio2 14 */
+	spidev@28 {
+		compatible = "rohm,dh2228fv";
+		reg = <28>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS29 = gpio3 1 */
+	spidev@29 {
+		compatible = "rohm,dh2228fv";
+		reg = <29>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS30 = gpio3 2 */
+	spidev@30 {
+		compatible = "rohm,dh2228fv";
+		reg = <30>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS31 = gpio3 3 */
+	spidev@31 {
+		compatible = "rohm,dh2228fv";
+		reg = <31>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS32 = gpio3 7 */
+	spidev@32 {
+		compatible = "rohm,dh2228fv";
+		reg = <32>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS33 = gpio3 14 */
+	spidev@33 {
+		compatible = "rohm,dh2228fv";
+		reg = <33>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS34 = gpio3 15 */
+	spidev@34 {
+		compatible = "rohm,dh2228fv";
+		reg = <34>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS35 = gpio4 0 */
+	spidev@35 {
+		compatible = "rohm,dh2228fv";
+		reg = <35>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS36 = gpio4 1 */
+	spidev@36 {
+		compatible = "rohm,dh2228fv";
+		reg = <36>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS37 = gpio4 2 */
+	spidev@37 {
+		compatible = "rohm,dh2228fv";
+		reg = <37>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS38 = gpio4 4 */
+	spidev@38 {
+		compatible = "rohm,dh2228fv";
+		reg = <38>;
+		spi-max-frequency = <500000>;
+	};
+	/* CS39 = gpio4 5 */
+	spidev@39 {
+		compatible = "rohm,dh2228fv";
+		reg = <39>;
 		spi-max-frequency = <500000>;
 	};
 };
