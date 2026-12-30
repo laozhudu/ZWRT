@@ -82,6 +82,7 @@ jobs:
           CONFIG_PACKAGE_kmod-sound-soc-core=y
           CONFIG_PACKAGE_kmod-zte-zx279133-tdm=y
           CONFIG_PACKAGE_kmod-spi-dev=y
+          CONFIG_PACKAGE_as1630-probe=y
           CONFIG_PACKAGE_spi-tools=y
           EOF
           make defconfig
