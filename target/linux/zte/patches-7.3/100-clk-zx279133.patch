@@ -342,7 +342,7 @@ Subject: [PATCH] clk: add ZX279133 clock and reset definitions
  obj-y					+= actions/
 --- /dev/null
 +++ b/drivers/clk/clk-zx279133.c
-@@ -0,0 +1,2025 @@
+@@ -0,0 +1,2060 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +
 +#include <linux/bitfield.h>
@@ -2406,7 +2406,7 @@ Subject: [PATCH] clk: add ZX279133 clock and reset definitions
 +MODULE_LICENSE("GPL");
 --- /dev/null
 +++ b/include/dt-bindings/clock/zte,zx279133-lsp.h
-@@ -0,0 +1,33 @@
+@@ -0,0 +1,35 @@
 +/* SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause) */
 +#ifndef _DT_BINDINGS_CLOCK_ZTE_ZX279133_LSP_H
 +#define _DT_BINDINGS_CLOCK_ZTE_ZX279133_LSP_H
@@ -2490,7 +2490,7 @@ Subject: [PATCH] clk: add ZX279133 clock and reset definitions
 +#endif
 --- /dev/null
 +++ b/include/dt-bindings/reset/zte,zx279133-lsp.h
-@@ -0,0 +1,20 @@
+@@ -0,0 +1,21 @@
 +/* SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause) */
 +#ifndef _DT_BINDINGS_RESET_ZTE_ZX279133_LSP_H
 +#define _DT_BINDINGS_RESET_ZTE_ZX279133_LSP_H
