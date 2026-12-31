@@ -260,6 +260,7 @@ Subject: [PATCH] pinctrl: zte: add ZX279133 pin controller (spifc, pwm, i2c0, po
 +            pins = "p0-9";
 +        };
 +    };
+
 --- a/drivers/pinctrl/Kconfig
 +++ b/drivers/pinctrl/Kconfig
 @@ -653,6 +653,17 @@
