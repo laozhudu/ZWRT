@@ -292,7 +292,7 @@ Subject: [PATCH] pinctrl: zte: add ZX279133 pin controller (spifc, pwm, i2c0, po
  
 --- /dev/null
 +++ b/drivers/pinctrl/pinctrl-zx279133.c
-@@ -0,0 +1,658 @@
+@@ -0,0 +1,668 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +
 +#include <linux/bitops.h>
