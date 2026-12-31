@@ -73,39 +73,30 @@ static void as1630_emit(struct as1630 *a, const char *fmt, ...)
 
 static int as1630_reg_read(struct as1630 *a, u8 reg, u8 *val)
 {
-	u8 tx0 = AS1630_CMD_READ, tx1 = reg, tx2 = 0, rx2 = 0;
-	struct spi_transfer x[3] = {
-		{ .tx_buf = &tx0, .len = 1, .delay.value = 10, .delay.unit = SPI_DELAY_UNIT_USECS },
-		{ .tx_buf = &tx1, .len = 1, .delay.value = 10, .delay.unit = SPI_DELAY_UNIT_USECS },
-		{ .tx_buf = &tx2, .rx_buf = &rx2, .len = 1 },
-	};
+	u8 buf[3] = { AS1630_CMD_READ, reg, 0 };
+	struct spi_transfer x = { .tx_buf = buf, .rx_buf = buf, .len = sizeof(buf) };
 	struct spi_message m;
 	int ret;
 
+	/* Single full-duplex transfer: the ZX279133 SSP driver only accepts
+	 * one transfer per message, and the read value arrives on MISO in
+	 * the 3rd byte while the first two bytes are clocked out. */
 	spi_message_init(&m);
-	spi_message_add_tail(&x[0], &m);
-	spi_message_add_tail(&x[1], &m);
-	spi_message_add_tail(&x[2], &m);
+	spi_message_add_tail(&x, &m);
 	ret = spi_sync(a->spi, &m);
 	if (!ret)
-		*val = rx2;
+		*val = buf[2];
 	return ret;
 }
 
 static int as1630_reg_write(struct as1630 *a, u8 reg, u8 val)
 {
-	u8 tx0 = AS1630_CMD_WRITE, tx1 = reg, tx2 = val;
-	struct spi_transfer x[3] = {
-		{ .tx_buf = &tx0, .len = 1, .delay.value = 10, .delay.unit = SPI_DELAY_UNIT_USECS },
-		{ .tx_buf = &tx1, .len = 1, .delay.value = 10, .delay.unit = SPI_DELAY_UNIT_USECS },
-		{ .tx_buf = &tx2, .len = 1 },
-	};
+	u8 buf[3] = { AS1630_CMD_WRITE, reg, val };
+	struct spi_transfer x = { .tx_buf = buf, .len = sizeof(buf) };
 	struct spi_message m;
 
 	spi_message_init(&m);
-	spi_message_add_tail(&x[0], &m);
-	spi_message_add_tail(&x[1], &m);
-	spi_message_add_tail(&x[2], &m);
+	spi_message_add_tail(&x, &m);
 	return spi_sync(a->spi, &m);
 }
 
@@ -371,6 +362,19 @@ static int as1630_parse_and_run(struct as1630 *a, char *input)
 		as1630_emit(a, "api(0x68) = %02x (ret %d)\n", v, ret);
 		return 0;
 	}
+	if (!strcmp(argv[0], "dump")) {
+		unsigned int r;
+		u8 v;
+
+		for (r = 0; r < 256; r++) {
+			ret = as1630_reg_read(a, (u8)r, &v);
+			if (r % 16 == 0)
+				as1630_emit(a, "\n%02x: ", r);
+			as1630_emit(a, ret ? "-- " : "%02x ", v);
+		}
+		as1630_emit(a, "\n");
+		return 0;
+	}
 	if (!strcmp(argv[0], "rd") && argc >= 2) {
 		u8 v = 0;
 		kstrtouint(argv[1], 0, &reg);
@@ -469,6 +473,14 @@ static int as1630_probe(struct spi_device *spi)
 	as1630_emit(a, "as1630 probe: spi=%s mode=%d speed=%d reset=%s\n",
 		    dev_name(&spi->dev), spi->mode, spi->max_speed_hz,
 		    a->reset ? "yes" : "no");
+	{
+		u8 v = 0;
+		int rret = as1630_reg_read(a, 0x68, &v);
+		u8 w = 0;
+
+		dev_info(&spi->dev, "as1630 probe ok (%s), rd 0x68 = %02x ret %d, rd 0x65 = %02x ret %d\n",
+			 dev_name(&spi->dev), v, rret, w, as1630_reg_read(a, 0x65, &w));
+	}
 	dev_info(&spi->dev, "as1630 probe ok (%s)\n", dev_name(&spi->dev));
 	return 0;
 }
